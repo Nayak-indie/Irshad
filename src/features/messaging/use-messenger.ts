@@ -1,90 +1,45 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ChatMessage, ComposerAttachment, ConversationSummary, ProfileName } from "@/types/domain";
+import type { ChatMessage, ComposerAttachment, ConversationSummary, MessageMedia, ProfileName } from "@/types/domain";
 import { createEncryptedMessage } from "@/features/messaging/send-message";
 import { markMessageDelivered, markMessageRead, softDeleteMessage } from "@/features/messaging/message-state";
-import { sealPlaintext } from "@/lib/crypto/primitives";
+import { formatFileSize, removeAttachmentBlob, stageAttachmentFile, type StoredAttachmentBlob } from "@/features/attachments/file-store";
+import { openCiphertext, sealPlaintext } from "@/lib/crypto/primitives";
+import {
+  buildMessagePayload,
+  parseMessagePayload,
+  previewFromPayload,
+  serializeMessagePayload,
+  type RichMessagePayload,
+} from "@/lib/message-payload";
 import { getClientSocket } from "@/lib/socket";
 import { notifyIncomingMessage, isDesktop } from "@/lib/desktop";
+import {
+  buildConversationsForUser,
+  clearAllWorkspaceData,
+  conversationIdForPair,
+  getProfileKey,
+  getRegisteredProfiles,
+  hasProfilePassword,
+  initialOnlineUsers,
+  loadStoredMessages,
+  messagesForUser,
+  migrateWorkspaceData,
+  partnerForConversation,
+  profileOptions,
+  profileStorageKeys as storageKeys,
+  resolveProfileName,
+  saveStoredMessages,
+  setRegisteredProfiles,
+} from "@/features/messaging/workspace";
 
 export type AppSection = "chat" | "settings";
 export type DemoUser = ProfileName;
 export type ComposerMode = "compose" | "reply" | "edit";
-export const profileOptions: ProfileName[] = ["Cat", "Fox", "Owl", "Bear", "Lynx"];
+export { profileOptions };
 
 const nowLabel = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-const conversationSeed: ConversationSummary[] = [
-  {
-    id: "alpha",
-    handle: "@fox",
-    title: "Fox",
-    presence: "online",
-    status: "Encrypted direct chat",
-    unreadCount: 3,
-    favorite: true,
-    lastMessage: "Keep the payloads client-side only.",
-    lastActiveAt: "Just now",
-  },
-  {
-    id: "beta",
-    handle: "@cat",
-    title: "Cat",
-    presence: "last seen recently",
-    status: "Private workspace",
-    unreadCount: 0,
-    lastMessage: "Ready for the next test.",
-    lastActiveAt: "5m ago",
-  },
-];
-
-const messageSeed: ChatMessage[] = [
-  {
-    id: "m-1",
-    conversationId: "alpha",
-    senderId: "Fox",
-    receiverId: "Cat",
-    senderDeviceId: "fox-device",
-    ciphertext: "RW5jcnlwdGVkIGNoYW5uZWwgaXMgdXA=",
-    nonce: "ZGVtby1ub25jZS0x",
-    plaintextPreview: "Encrypted channel is up.",
-    displayText: "Encrypted channel is up.",
-    sentAt: "09:41",
-    deliveredAt: "09:41",
-    readAt: "09:42",
-    status: "READ",
-    pinned: true,
-  },
-  {
-    id: "m-2",
-    conversationId: "alpha",
-    senderId: "Cat",
-    receiverId: "Fox",
-    senderDeviceId: "cat-device",
-    ciphertext: "S2VlcCB0aGUgcGF5bG9hZHMgY2xpZW50LXNpZGUgb25seS4=",
-    nonce: "ZGVtby1ub25jZS0y",
-    plaintextPreview: "Keep the payloads client-side only.",
-    displayText: "Keep the payloads client-side only.",
-    sentAt: "09:42",
-    deliveredAt: "09:42",
-    status: "DELIVERED",
-  },
-  {
-    id: "m-3",
-    conversationId: "alpha",
-    senderId: "Fox",
-    receiverId: "Cat",
-    senderDeviceId: "fox-device",
-    type: "separator",
-    ciphertext: "",
-    nonce: "",
-    plaintextPreview: "",
-    displayText: "Unread messages",
-    sentAt: "",
-    status: "SENT",
-  },
-];
 
 const attachmentSeed: ComposerAttachment[] = [
   { id: "a1", name: "design-preview.png", mimeType: "image/png", sizeLabel: "1.2 MB", kind: "image" },
@@ -101,20 +56,8 @@ type ComposerState = {
 
 type GateStatus = "locked" | "need_profile" | "ready";
 
-const storageKeys = {
-  gate: "irshad.entry.granted",
-  activeUser: "irshad.active.profile",
-  profileCat: "irshad.profile.cat.password",
-  profileFox: "irshad.profile.fox.password",
-  profileOwl: "irshad.profile.owl.password",
-  profileBear: "irshad.profile.bear.password",
-  profileLynx: "irshad.profile.lynx.password",
-  profileRegistry: "irshad.profile.registry",
-  onboarding: "irshad.profile.onboarded",
-};
-
 function setCookie(name: string, value: string, maxAgeSeconds = 31536000) {
-  document.cookie = `${name}=${value}; path=/; max-age=${maxAgeSeconds}; samesite=strict`;
+  document.cookie = `${name}=${value}; path=/; max-age=${maxAgeSeconds}; samesite=lax`;
 }
 
 function clearCookie(name: string) {
@@ -126,21 +69,15 @@ export function useMessenger() {
   const [gatePassword, setGatePassword] = useState("");
   const [gateError, setGateError] = useState<string | null>(null);
   const [section, setSection] = useState<AppSection>("chat");
-  const [activeUser, setActiveUser] = useState<DemoUser>("Fox");
+  const [activeUser, setActiveUser] = useState<DemoUser>("Cat");
   const [search, setSearch] = useState("");
   const [conversationSearch, setConversationSearch] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [conversations, setConversations] = useState(conversationSeed);
-  const [messages, setMessages] = useState(messageSeed);
-  const [activeConversationId, setActiveConversationId] = useState("alpha");
-  const [onlineUsers, setOnlineUsers] = useState<Record<DemoUser, boolean>>({
-    Cat: true,
-    Fox: true,
-    Owl: false,
-    Bear: false,
-    Lynx: false,
-  });
-  const [typingUser, setTypingUser] = useState<string | null>("Cat");
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState("");
+  const [onlineUsers, setOnlineUsers] = useState<Record<DemoUser, boolean>>(() => initialOnlineUsers("Cat"));
+  const [typingUser, setTypingUser] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<"connecting" | "connected" | "degraded">("connected");
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
@@ -148,7 +85,7 @@ export function useMessenger() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [attachments] = useState(attachmentSeed);
-  const [composer, setComposer] = useState<ComposerState>({ text: "", draftKey: "alpha:Fox" });
+  const [composer, setComposer] = useState<ComposerState>({ text: "", draftKey: "" });
   const [toast, setToast] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [profileSetupMode, setProfileSetupMode] = useState<"register" | "login">("register");
@@ -156,29 +93,80 @@ export function useMessenger() {
   const [profileConfirmPassword, setProfileConfirmPassword] = useState("");
   const [profileError, setProfileError] = useState<string | null>(null);
   const [entryPasswordInput, setEntryPasswordInput] = useState("");
+  const [profileNameInput, setProfileNameInput] = useState("");
   const [visiblePassword, setVisiblePassword] = useState(false);
   const [profileUnlocked, setProfileUnlocked] = useState(false);
+  const [pendingMedia, setPendingMedia] = useState<MessageMedia[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<StoredAttachmentBlob[]>([]);
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const idleTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const entryGranted = window.localStorage.getItem(storageKeys.gate) === "true";
+    migrateWorkspaceData();
+
+    const hasCookie = typeof document !== "undefined" && document.cookie.includes("irshad_entry_ok=1");
+    const entryGranted = window.localStorage.getItem(storageKeys.gate) === "true" && hasCookie;
     const onboarded = window.localStorage.getItem(storageKeys.onboarding) === "true";
     const storedProfile = window.localStorage.getItem(storageKeys.activeUser);
-    if (profileOptions.includes(storedProfile as ProfileName)) setActiveUser(storedProfile as ProfileName);
+    const profile =
+      storedProfile && profileOptions.includes(storedProfile as ProfileName) ? (storedProfile as ProfileName) : profileOptions[0];
+
+    setActiveUser(profile);
+
     if (entryGranted) {
-      setGateStatus(onboarded ? "ready" : "need_profile");
-      setProfileUnlocked(onboarded);
+      if (onboarded && hasProfilePassword(profile)) {
+        setGateStatus("ready");
+        setProfileUnlocked(true);
+      } else {
+        setGateStatus("need_profile");
+        setProfileSetupMode(hasProfilePassword(profile) ? "login" : "register");
+        setProfileUnlocked(false);
+      }
     } else {
       setGateStatus("locked");
       setProfileUnlocked(false);
     }
   }, []);
 
-  const activeConversation = useMemo(
-    () => conversations.find((conversation) => conversation.id === activeConversationId) ?? conversations[0],
-    [activeConversationId, conversations],
-  );
+  useEffect(() => {
+    if (gateStatus !== "ready") return;
+
+    const online = initialOnlineUsers(activeUser);
+    const built = buildConversationsForUser(activeUser, online);
+    setOnlineUsers(online);
+    setConversations(built);
+
+    const defaultConversationId = built[0]?.id ?? "";
+    setActiveConversationId((current) => (built.some((conversation) => conversation.id === current) ? current : defaultConversationId));
+
+    setMessages(messagesForUser(activeUser, loadStoredMessages()));
+  }, [activeUser, gateStatus]);
+
+  useEffect(() => {
+    if (gateStatus !== "ready") return;
+    saveStoredMessages(messages);
+  }, [messages, gateStatus]);
+
+  useEffect(() => {
+    if (gateStatus !== "need_profile") return;
+    if (hasProfilePassword(activeUser)) {
+      setProfileSetupMode("login");
+    }
+  }, [activeUser, gateStatus]);
+
+  const activeConversation = useMemo(() => {
+    const found = conversations.find((conversation) => conversation.id === activeConversationId);
+    if (found) return found;
+    if (conversations[0]) return conversations[0];
+    return {
+      id: "",
+      title: "—",
+      handle: "",
+      presence: "offline" as const,
+      status: "Pick a conversation",
+      unreadCount: 0,
+    };
+  }, [activeConversationId, conversations]);
 
   const visibleConversations = useMemo(() => {
     let list = conversations.filter((conversation) => {
@@ -225,8 +213,25 @@ export function useMessenger() {
     socket.emit("conversation:join", { conversationId: activeConversationId });
     setConnectionState("connected");
 
-    const handleIncoming = (event: { messageId: string; senderId: string; receiverId: string; senderDeviceId: string; conversationId: string; ciphertext: string; nonce: string }) => {
+    const handleIncoming = async (event: {
+      messageId: string;
+      senderId: string;
+      receiverId: string;
+      senderDeviceId: string;
+      conversationId: string;
+      ciphertext: string;
+      nonce: string;
+    }) => {
       if (event.senderId === activeUser) return;
+
+      let payload: RichMessagePayload = { text: "Encrypted message" };
+      try {
+        const plain = await openCiphertext({ ciphertext: event.ciphertext, nonce: event.nonce });
+        payload = parseMessagePayload(plain);
+      } catch {
+        // keep fallback label
+      }
+
       setMessages((current) => {
         if (current.some((message) => message.id === event.messageId)) return current;
         return [
@@ -239,29 +244,37 @@ export function useMessenger() {
             senderDeviceId: event.senderDeviceId,
             ciphertext: event.ciphertext,
             nonce: event.nonce,
-            plaintextPreview: "",
-            displayText: "Encrypted message",
+            media: payload.media,
+            plaintextPreview: previewFromPayload(payload),
+            displayText: payload.text,
             sentAt: nowLabel(),
             status: "DELIVERED",
           },
         ];
       });
       if (isDesktop()) {
-        notifyIncomingMessage(event.senderId, "New encrypted message received");
+        notifyIncomingMessage(event.senderId, previewFromPayload(payload));
         setSelectedMessageId(event.messageId);
       }
     };
 
     const handleTyping = ({ userId, isTyping }: { userId: string; isTyping: boolean }) => {
+      if (userId === activeUser) return;
       setTypingUser(isTyping ? userId : null);
     };
 
     const handlePresence = ({ userId, status, lastSeenAt }: { userId: DemoUser; status: "online" | "offline"; lastSeenAt?: string }) => {
-      setOnlineUsers((current) => ({ ...current, [userId]: status === "online" }));
+      if (userId === activeUser) return;
+      const isOnline = status === "online";
+      setOnlineUsers((current) => ({ ...current, [userId]: isOnline }));
       setConversations((current) =>
         current.map((conversation) =>
           conversation.title === userId
-            ? { ...conversation, presence: status === "online" ? "online" : "last seen recently", lastActiveAt: lastSeenAt ?? conversation.lastActiveAt }
+            ? {
+                ...conversation,
+                presence: isOnline ? "online" : "offline",
+                lastActiveAt: isOnline ? "Online now" : lastSeenAt ?? "Offline",
+              }
             : conversation,
         ),
       );
@@ -353,50 +366,69 @@ export function useMessenger() {
               ...conversation,
               lastMessage: preview,
               lastActiveAt: "Just now",
-              unreadCount: activeUser === conversation.title ? 0 : conversation.unreadCount + 1,
+              unreadCount: conversation.unreadCount + 1,
             }
           : conversation,
       ),
     );
   };
 
-  const submitEntryPassword = () => {
-    const expected = process.env.NEXT_PUBLIC_ENTRY_PASSWORD;
-    if (!expected || entryPasswordInput !== expected) {
-      setGateError("Wrong access code");
-      return;
-    }
+  const grantEntryAccess = () => {
     setCookie("irshad_entry_ok", "1", 15 * 60);
     window.localStorage.setItem(storageKeys.gate, "true");
     setGateStatus(window.localStorage.getItem(storageKeys.onboarding) === "true" ? "ready" : "need_profile");
     setGateError(null);
+    setEntryPasswordInput("");
   };
 
-  const getProfileKey = (profile: ProfileName) => {
-    switch (profile) {
-      case "Cat":
-        return storageKeys.profileCat;
-      case "Fox":
-        return storageKeys.profileFox;
-      case "Owl":
-        return storageKeys.profileOwl;
-      case "Bear":
-        return storageKeys.profileBear;
-      case "Lynx":
-        return storageKeys.profileLynx;
+  const submitEntryPassword = async () => {
+    const input = entryPasswordInput.trim();
+    if (!input) {
+      setGateError("Enter the access code");
+      return;
     }
-  };
 
-  const getRegisteredProfiles = () => {
+    const verifyLocally = () => {
+      const expected = process.env.NEXT_PUBLIC_ENTRY_PASSWORD?.trim();
+      if (!expected) {
+        setGateError("Access lock is not configured. Set NEXT_PUBLIC_ENTRY_PASSWORD in .env and rebuild the desktop app.");
+        return false;
+      }
+      if (input !== expected) {
+        setGateError("Wrong access code");
+        return false;
+      }
+      grantEntryAccess();
+      return true;
+    };
+
+    if (isDesktop()) {
+      verifyLocally();
+      return;
+    }
+
     try {
-      return JSON.parse(window.localStorage.getItem(storageKeys.profileRegistry) ?? "[]") as ProfileName[];
-    } catch {
-      return [];
-    }
-  };
+      const response = await fetch("/api/auth/verify-entry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: input }),
+      });
 
-  const setRegisteredProfiles = (profiles: ProfileName[]) => {
-    window.localStorage.setItem(storageKeys.profileRegistry, JSON.stringify(Array.from(new Set(profiles))));
+      if (response.status === 503) {
+        setGateError("Server access lock is not configured. Check ENTRY_PASSWORD in .env");
+        return;
+      }
+
+      if (!response.ok) {
+        setGateError("Wrong access code");
+        return;
+      }
+
+      grantEntryAccess();
+      return;
+    } catch {
+      verifyLocally();
+    }
   };
 
   const availableProfileOptions = profileOptions.filter((profile) => {
@@ -405,11 +437,14 @@ export function useMessenger() {
   });
 
   const saveProfile = () => {
-    if (activeUser.length > 5) {
-      setProfileError("Profile name must be 5 characters or less");
+    const resolved = resolveProfileName(profileNameInput);
+    if (!resolved) {
+      setProfileError("Type a profile name like cat or fox (spelling can be messy — we detect the animal in it).");
       return;
     }
-    const passwordStoreKey = getProfileKey(activeUser);
+
+    setActiveUser(resolved);
+    const passwordStoreKey = getProfileKey(resolved);
     const existing = window.localStorage.getItem(passwordStoreKey);
     if (profileSetupMode === "register") {
       if (!profilePassword || profilePassword.length < 6) {
@@ -425,60 +460,81 @@ export function useMessenger() {
         return;
       }
       const registeredProfiles = getRegisteredProfiles();
-      if (registeredProfiles.includes(activeUser) && !existing) {
+      if (registeredProfiles.includes(resolved) && !existing) {
         setProfileError("That animal name is already reserved");
         return;
       }
       window.localStorage.setItem(passwordStoreKey, profilePassword);
-      window.localStorage.setItem(storageKeys.activeUser, activeUser);
+      window.localStorage.setItem(storageKeys.activeUser, resolved);
       window.localStorage.setItem(storageKeys.onboarding, "true");
-      setRegisteredProfiles([...getRegisteredProfiles(), activeUser]);
-      setCookie(`irshad_profile_${activeUser.toLowerCase()}`, "1", 365 * 24 * 60 * 60);
+      setRegisteredProfiles([...getRegisteredProfiles(), resolved]);
       setGateStatus("ready");
       setProfileUnlocked(true);
       setProfileError(null);
+      setProfilePassword("");
+      setProfileConfirmPassword("");
+      setProfileNameInput("");
+      setToast(`${resolved} profile registered — chat history starts empty`);
       return;
     }
 
+    if (!existing) {
+      setProfileError(`No saved profile for ${resolved}. Register first.`);
+      return;
+    }
     if (existing !== profilePassword) {
       setProfileError("Wrong profile password");
       return;
     }
-    window.localStorage.setItem(storageKeys.activeUser, activeUser);
+    window.localStorage.setItem(storageKeys.activeUser, resolved);
     window.localStorage.setItem(storageKeys.onboarding, "true");
-    setRegisteredProfiles([...getRegisteredProfiles(), activeUser]);
-    setCookie(`irshad_profile_${activeUser.toLowerCase()}`, "1", 365 * 24 * 60 * 60);
+    setRegisteredProfiles([...getRegisteredProfiles(), resolved]);
     setGateStatus("ready");
     setProfileUnlocked(true);
     setProfileError(null);
+    setProfilePassword("");
+    setProfileConfirmPassword("");
+    setProfileNameInput("");
+    setToast(`Welcome back, ${resolved}`);
   };
 
   const switchProfile = (profile: DemoUser) => {
     setActiveUser(profile);
+    setProfileNameInput(profile);
     window.localStorage.setItem(storageKeys.activeUser, profile);
-    setProfileUnlocked(Boolean(window.localStorage.getItem(`irshad_profile_${profile.toLowerCase()}`)));
-    setToast(`Switched to ${profile}`);
+    setProfileSetupMode(hasProfilePassword(profile) ? "login" : "register");
+    setProfilePassword("");
+    setProfileConfirmPassword("");
+    setProfileError(null);
+  };
+
+  const switchAccount = () => {
+    window.localStorage.removeItem(storageKeys.onboarding);
+    window.localStorage.removeItem(storageKeys.activeUser);
+    setGateStatus("need_profile");
+    setProfileSetupMode("login");
+    setProfileNameInput("");
+    setProfilePassword("");
+    setProfileConfirmPassword("");
+    setProfileError(null);
+    setProfileUnlocked(false);
+    setToast("Sign in with your profile password");
   };
 
   const logout = () => {
     window.localStorage.removeItem(storageKeys.gate);
     window.localStorage.removeItem(storageKeys.onboarding);
     window.localStorage.removeItem(storageKeys.activeUser);
-    window.localStorage.removeItem(storageKeys.profileRegistry);
     clearCookie("irshad_entry_ok");
-    clearCookie("irshad_profile_cat");
-    clearCookie("irshad_profile_fox");
-    clearCookie("irshad_profile_owl");
-    clearCookie("irshad_profile_bear");
-    clearCookie("irshad_profile_lynx");
     setGateStatus("locked");
     setEntryPasswordInput("");
+    setProfileNameInput("");
     setProfilePassword("");
     setProfileConfirmPassword("");
     setGateError(null);
     setProfileError(null);
     setProfileUnlocked(false);
-    setToast("Logged out");
+    setToast("Logged out (profiles stay saved on this device)");
   };
 
   const resetSessionCookie = () => {
@@ -489,11 +545,95 @@ export function useMessenger() {
     setToast("Entry session cleared");
   };
 
-  const sendMessage = async (plaintext: string) => {
+  const resetWorkspace = () => {
+    clearAllWorkspaceData();
+    clearCookie("irshad_entry_ok");
+    setMessages([]);
+    setConversations([]);
+    setActiveConversationId("");
+    setComposer({ text: "", draftKey: "" });
+    setGateStatus("locked");
+    setProfileSetupMode("register");
+    setProfileNameInput("");
+    setProfilePassword("");
+    setProfileConfirmPassword("");
+    setProfileError(null);
+    setProfileUnlocked(false);
+    setEntryPasswordInput("");
+    setGateError(null);
+    setActiveUser(profileOptions[0]);
+    setToast("All profiles and chat history cleared on this device");
+  };
+
+  const addPendingFile = async (file: File) => {
+    try {
+      const staged = await stageAttachmentFile(file);
+      setPendingFiles((current) => [...current, staged]);
+      setToast(`Attached ${file.name}`);
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : "Could not attach file");
+    }
+  };
+
+  const removePendingFile = (id: string) => {
+    setPendingFiles((current) => current.filter((file) => file.id !== id));
+    removeAttachmentBlob(id);
+  };
+
+  const addPendingMedia = (media: MessageMedia) => {
+    setPendingMedia((current) => [...current, media]);
+    setToast(media.kind === "sticker" ? "Sticker added" : "GIF added");
+  };
+
+  const removePendingMedia = (index: number) => {
+    setPendingMedia((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const clearComposerAttachments = () => {
+    setPendingMedia([]);
+    setPendingFiles([]);
+  };
+
+  const insertComposerText = (snippet: string) => {
+    setComposer((current) => ({
+      ...current,
+      text: `${current.text}${current.text && !current.text.endsWith(" ") ? " " : ""}${snippet}`,
+      draftKey: `${activeConversationId}:${activeUser}`,
+    }));
+  };
+
+  const sendMessage = async (
+    text: string,
+    options?: { media?: MessageMedia[]; toastLabel?: string },
+  ) => {
+    const partner = partnerForConversation(activeConversationId, activeUser);
+    if (!partner) {
+      setToast("You can only message other people");
+      return;
+    }
+
+    const fileMedia: MessageMedia[] = pendingFiles.map((file) => ({
+      kind: file.mimeType.startsWith("image/") ? "image" : "file",
+      attachmentId: file.id,
+      name: file.name,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+    }));
+
+    const media = options?.media ?? [...pendingMedia, ...fileMedia];
+    const trimmed = text.trim();
+
+    if (!trimmed && !media.length) {
+      setToast("Write a message or attach something first");
+      return;
+    }
+
+    const payload = buildMessagePayload(trimmed, media.length ? media : undefined);
+    const sealed = await sealPlaintext(serializeMessagePayload(payload));
+
     const socket = getClientSocket();
-    const receiverId = activeUser === "Fox" ? "Cat" : "Fox";
-    const senderDeviceId = activeUser === "Fox" ? "fox-device" : "cat-device";
-    const sealed = await sealPlaintext(plaintext);
+    const receiverId = partner;
+    const senderDeviceId = `${activeUser.toLowerCase()}-device`;
     const nextMessage = createEncryptedMessage({
       conversationId: activeConversationId,
       senderId: activeUser,
@@ -505,15 +645,20 @@ export function useMessenger() {
 
     const composedMessage: ChatMessage = {
       ...nextMessage,
-      plaintextPreview: plaintext,
-      displayText: plaintext,
+      media: payload.media,
+      plaintextPreview: previewFromPayload(payload),
+      displayText: payload.text,
       status: "SENT",
+      sentAt: nowLabel(),
     };
 
     setMessages((current) => [...current, composedMessage]);
-    syncConversationPreview(activeConversationId, plaintext);
-    setComposer((current) => ({ ...current, text: "", replyToId: undefined, editMessageId: undefined, quoteText: undefined }));
-    window.localStorage.removeItem(`draft:${activeConversationId}:${activeUser}`);
+    syncConversationPreview(activeConversationId, previewFromPayload(payload));
+    if (!options?.media) {
+      setComposer((current) => ({ ...current, text: "", replyToId: undefined, editMessageId: undefined, quoteText: undefined }));
+      clearComposerAttachments();
+      window.localStorage.removeItem(`draft:${activeConversationId}:${activeUser}`);
+    }
 
     socket.emit("message:send", {
       messageId: nextMessage.id,
@@ -531,7 +676,21 @@ export function useMessenger() {
       userId: receiverId,
       deliveredAt: new Date().toISOString(),
     });
-    setToast("Message sent");
+    setToast(options?.toastLabel ?? "Message sent");
+  };
+
+  const sendSticker = async (sticker: { id: string; url: string; previewUrl?: string; title: string }) => {
+    await sendMessage("", {
+      media: [
+        {
+          kind: "sticker",
+          url: sticker.url,
+          previewUrl: sticker.previewUrl,
+          title: sticker.title,
+        },
+      ],
+      toastLabel: "Sticker sent",
+    });
   };
 
   const updateComposer = (value: string) => setComposer((current) => ({ ...current, text: value, draftKey: `${activeConversationId}:${activeUser}` }));
@@ -606,13 +765,20 @@ export function useMessenger() {
     visiblePassword,
     setVisiblePassword,
     profileSetupMode,
-    setProfileSetupMode,
+    setProfileSetupMode: (mode: "register" | "login") => {
+      setProfileSetupMode(mode);
+      setProfileError(null);
+      if (mode === "login") setProfileNameInput("");
+    },
+    profileNameInput,
+    setProfileNameInput,
     profilePassword,
     setProfilePassword,
     profileConfirmPassword,
     setProfileConfirmPassword,
     profileError,
     saveProfile,
+    resolveProfileName,
   };
 
   return {
@@ -625,8 +791,11 @@ export function useMessenger() {
     activeUser,
     setActiveUser,
     switchProfile,
+    switchAccount,
+    registeredProfiles: getRegisteredProfiles(),
     logout,
     resetSessionCookie,
+    resetWorkspace,
     search,
     setSearch,
     conversationSearch,
@@ -652,10 +821,20 @@ export function useMessenger() {
     pinnedOnly,
     setPinnedOnly,
     attachments,
+    pendingMedia,
+    pendingFiles,
+    addPendingFile,
+    removePendingFile,
+    addPendingMedia,
+    removePendingMedia,
+    clearComposerAttachments,
+    insertComposerText,
+    formatFileSize,
     composer,
     setComposer,
     updateComposer,
     sendMessage,
+    sendSticker,
     submitComposer,
     startReply,
     startEdit,

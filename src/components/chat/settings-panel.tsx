@@ -87,9 +87,25 @@ export function SettingsPanel({ messenger }: Props) {
 
         <Section title="Profiles">
           <div className="space-y-2 text-sm text-white/65">
-            <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">Fox · trusted device</div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">Cat · trusted device</div>
+            <div className="rounded-2xl border border-accent/30 bg-accent/10 px-3 py-2">
+              Active: <span className="font-medium text-white">{messenger.activeUser}</span>
+            </div>
+            {messenger.registeredProfiles.length ? (
+              messenger.registeredProfiles.map((profile) => (
+                <div key={profile} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+                  {profile} · password saved on this device
+                </div>
+              ))
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-white/45">No saved profiles yet</div>
+            )}
           </div>
+          <button
+            className="w-full rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-left text-sm"
+            onClick={() => messenger.switchAccount()}
+          >
+            Switch profile (login as someone else)
+          </button>
         </Section>
 
         <Section title="Notifications">
@@ -130,6 +146,16 @@ export function SettingsPanel({ messenger }: Props) {
             onClick={() => messenger.logout()}
           >
             Logout
+          </button>
+          <button
+            className="rounded-2xl border border-rose-500/40 bg-rose-600/15 px-3 py-2 text-left text-sm text-rose-100"
+            onClick={() => {
+              if (window.confirm("Delete every saved profile password and all chat history on this device?")) {
+                messenger.resetWorkspace();
+              }
+            }}
+          >
+            Reset all profiles & chat history
           </button>
         </Section>
 

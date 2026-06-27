@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import type { useMessenger } from "@/features/messaging/use-messenger";
+import { MessageContent } from "@/components/chat/message-content";
+import { isStickerOnlyPayload } from "@/lib/stickers";
 import { cn } from "@/lib/utils";
 
 type MessengerState = ReturnType<typeof useMessenger>;
@@ -59,6 +61,8 @@ export function MessageList({ messenger, highlightedMessages }: Props) {
 
             const mine = message.senderId === messenger.activeUser;
             const highlighted = message.highlighted;
+            const displayText = message.displayText ?? message.plaintextPreview ?? "";
+            const stickerOnly = isStickerOnlyPayload(displayText, message.media);
 
             return (
               <article
@@ -71,8 +75,9 @@ export function MessageList({ messenger, highlightedMessages }: Props) {
               >
                 <div
                   className={cn(
-                    "relative max-w-[86%] rounded-[28px] border px-4 py-3 shadow-glass transition md:max-w-[72%]",
-                    mine ? "border-accent/20 bg-accent/15" : "border-white/5 bg-white/[0.04]",
+                    "relative max-w-[86%] rounded-[28px] border shadow-glass transition md:max-w-[72%]",
+                    stickerOnly ? "border-transparent bg-transparent px-1 py-1 shadow-none" : "px-4 py-3",
+                    !stickerOnly && (mine ? "border-accent/20 bg-accent/15" : "border-white/5 bg-white/[0.04]"),
                     highlighted ? "ring-1 ring-cyanAccent/70" : "",
                   )}
                 >
@@ -81,12 +86,26 @@ export function MessageList({ messenger, highlightedMessages }: Props) {
                     <button className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px]" onClick={() => messenger.startEdit(message.id)}>Edit</button>
                     <button className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px]" onClick={() => messenger.togglePin(message.id)}>Pin</button>
                     <button className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px]" onClick={() => messenger.deleteMessage(message.id)}>Delete</button>
-                    <button className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px]" onClick={() => messenger.setToast("Copied message")}>Copy</button>
+                    <button
+                      className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px]"
+                      onClick={() => {
+                        const text = message.displayText ?? message.plaintextPreview ?? "";
+                        void navigator.clipboard.writeText(text);
+                        messenger.setToast("Copied message");
+                      }}
+                    >
+                      Copy
+                    </button>
                   </div>
 
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-white/45">
+                      <div
+                        className={cn(
+                          "mb-2 flex flex-wrap items-center gap-2 text-[11px] text-white/45",
+                          stickerOnly && "mb-1 opacity-80",
+                        )}
+                      >
                         <span className="rounded-full bg-white/5 px-2 py-1">{mine ? "You" : messenger.activeConversation.title}</span>
                         {message.pinned ? <span className="rounded-full bg-yellow-500/10 px-2 py-1 text-yellow-200">Pinned</span> : null}
                         {message.starred ? <span className="rounded-full bg-cyan-500/10 px-2 py-1 text-cyan-200">Starred</span> : null}
@@ -100,9 +119,7 @@ export function MessageList({ messenger, highlightedMessages }: Props) {
                         </div>
                       ) : null}
 
-                      <p className={cn("whitespace-pre-wrap text-[15px] leading-7", message.deletedAt ? "italic text-white/45" : "text-white/90")}>
-                        {message.deletedAt ? "message removed" : message.displayText ?? message.plaintextPreview ?? "Encrypted message"}
-                      </p>
+                      <MessageContent text={displayText} media={message.media} deleted={Boolean(message.deletedAt)} />
 
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-white/40">
                         {message.status === "READ" ? <span className="text-cyan-200">Read</span> : null}

@@ -29,25 +29,10 @@ export function ChatSidebar({ messenger }: Props) {
       </div>
 
       <div className="space-y-3 border-b border-white/5 px-4 py-4">
-        <div className="grid grid-cols-2 gap-2">
-          {(["Cat", "Fox"] as const).map((user) => (
-            <button
-              key={user}
-              className={cn(
-                "rounded-2xl border px-3 py-3 text-left transition focus:outline-none focus:ring-2 focus:ring-accent/70",
-                messenger.activeUser === user ? "border-accent/50 bg-accent/15" : "border-white/10 bg-white/5 hover:bg-white/10",
-              )}
-              onClick={() => messenger.switchProfile(user)}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="font-medium">{user}</div>
-                  <div className="text-xs text-white/45">{messenger.onlineUsers[user] ? "online" : "offline"}</div>
-                </div>
-                <span className={cn("h-2.5 w-2.5 rounded-full", messenger.onlineUsers[user] ? "bg-emerald-400" : "bg-zinc-600")} />
-              </div>
-            </button>
-          ))}
+        <div className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3">
+          <p className="text-xs uppercase tracking-[0.25em] text-white/40">Signed in as</p>
+          <p className="mt-1 text-lg font-semibold text-white">{messenger.activeUser}</p>
+          <p className="mt-1 text-xs text-white/50">Your inbox only shows other people — never yourself.</p>
         </div>
 
         <Input

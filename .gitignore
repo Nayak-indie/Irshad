@@ -1,5 +1,7 @@
 node_modules
 .next
+out
+.tauri-build-backup
 .env
 .env.local
 *.log

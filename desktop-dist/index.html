@@ -10,53 +10,110 @@
         width: 100%;
         height: 100%;
         background: #090b10;
+        color: rgba(255, 255, 255, 0.82);
+        font-family: "Segoe UI", Inter, system-ui, sans-serif;
       }
-      .center {
+      .screen {
         position: fixed;
         inset: 0;
         display: grid;
         place-items: center;
-        color: rgba(255,255,255,.75);
-        font-family: Segoe UI, Inter, system-ui, sans-serif;
+        padding: 24px;
         background:
-          radial-gradient(circle at 20% 20%, rgba(88,101,242,.18), transparent 28%),
-          radial-gradient(circle at 80% 25%, rgba(0,194,255,.12), transparent 22%),
+          radial-gradient(circle at 20% 20%, rgba(88, 101, 242, 0.18), transparent 28%),
+          radial-gradient(circle at 80% 25%, rgba(0, 194, 255, 0.12), transparent 22%),
           linear-gradient(180deg, #090b10 0%, #0b0d12 100%);
       }
       .card {
-        max-width: 560px;
+        width: min(560px, 100%);
         padding: 28px;
         border-radius: 24px;
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.08);
-        box-shadow: 0 24px 80px rgba(0,0,0,0.45);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
         text-align: center;
       }
       h1 {
         margin: 0 0 10px;
         font-size: 24px;
-        color: white;
+        color: #fff;
       }
       p {
-        margin: 0;
+        margin: 0 0 12px;
         line-height: 1.6;
+        color: rgba(255, 255, 255, 0.72);
       }
       code {
         color: #a5b4fc;
+        word-break: break-all;
+      }
+      button {
+        margin-top: 8px;
+        border: 0;
+        border-radius: 999px;
+        padding: 10px 18px;
+        background: linear-gradient(135deg, #5865f2, #00c2ff);
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        filter: brightness(1.05);
+      }
+      .hidden {
+        display: none;
       }
     </style>
-    <script>
-      window.location.replace("https://irshad-tau.vercel.app/");
-    </script>
   </head>
   <body>
-    <div class="center">
+    <div id="loading" class="screen">
       <div class="card">
         <h1>Launching Irshad</h1>
-        <p>
-          Opening the live app directly in this desktop window.
-        </p>
+        <p>Connecting to <code>https://irshad-tau.vercel.app/entry</code></p>
       </div>
     </div>
+    <div id="error" class="screen hidden">
+      <div class="card">
+        <h1>Can't reach Irshad</h1>
+        <p id="error-text">The app server did not respond.</p>
+        <p><code>https://irshad-tau.vercel.app/entry</code></p>
+        <button type="button" id="retry">Try again</button>
+      </div>
+    </div>
+    <script>
+      const APP_URL = "https://irshad-tau.vercel.app/entry";
+      const loading = document.getElementById("loading");
+      const error = document.getElementById("error");
+      const errorText = document.getElementById("error-text");
+      const retry = document.getElementById("retry");
+      let navigated = false;
+
+      function showError(message) {
+        loading.classList.add("hidden");
+        error.classList.remove("hidden");
+        errorText.textContent = message;
+      }
+
+      function go() {
+        navigated = true;
+        window.location.replace(APP_URL);
+      }
+
+      retry.addEventListener("click", () => {
+        error.classList.add("hidden");
+        loading.classList.remove("hidden");
+        navigated = false;
+        go();
+      });
+
+      go();
+
+      window.setTimeout(() => {
+        if (!navigated) return;
+        showError(
+          "Check your internet connection and that the deployed app URL is online."
+        );
+      }, 12000);
+    </script>
   </body>
 </html>

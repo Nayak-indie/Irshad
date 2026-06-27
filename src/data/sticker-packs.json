@@ -1,0 +1,70 @@
+{
+  "packs": [
+    {
+      "id": "reactions",
+      "name": "Reactions",
+      "icon": "😊",
+      "stickers": [
+        { "id": "rx-thumbs", "title": "Thumbs up", "url": "https://media.giphy.com/media/3o7abKhOpu0NwenH3O/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7abKhOpu0NwenH3O/200w.gif" },
+        { "id": "rx-clap", "title": "Clap", "url": "https://media.giphy.com/media/7rj2ZgTqochmK/giphy.gif", "previewUrl": "https://media.giphy.com/media/7rj2ZgTqochmK/200w.gif" },
+        { "id": "rx-lol", "title": "LOL", "url": "https://media.giphy.com/media/ICOgnuybKdu6kk/giphy.gif", "previewUrl": "https://media.giphy.com/media/ICOgnuybKdu6kk/200w.gif" },
+        { "id": "rx-wow", "title": "Wow", "url": "https://media.giphy.com/media/l3q2K5jinAlChoCLS/giphy.gif", "previewUrl": "https://media.giphy.com/media/l3q2K5jinAlChoCLS/200w.gif" },
+        { "id": "rx-think", "title": "Thinking", "url": "https://media.giphy.com/media/3o7TKSjRrfIPjeiVy/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7TKSjRrfIPjeiVy/200w.gif" },
+        { "id": "rx-facepalm", "title": "Facepalm", "url": "https://media.giphy.com/media/l3q2XhfQ8oCkm1dzre/giphy.gif", "previewUrl": "https://media.giphy.com/media/l3q2XhfQ8oCkm1dzre/200w.gif" },
+        { "id": "rx-hi5", "title": "High five", "url": "https://media.giphy.com/media/3o7TKUAlviSRXP8x9e/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7TKUAlviSRXP8x9e/200w.gif" },
+        { "id": "rx-fire", "title": "Fire", "url": "https://media.giphy.com/media/3o7TKMeCOVdkzgPqGY/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7TKMeCOVdkzgPqGY/200w.gif" }
+      ]
+    },
+    {
+      "id": "love",
+      "name": "Love",
+      "icon": "❤️",
+      "stickers": [
+        { "id": "lv-heart", "title": "Heart", "url": "https://media.giphy.com/media/26ufdipQ3sJZ0hL0s/giphy.gif", "previewUrl": "https://media.giphy.com/media/26ufdipQ3sJZ0hL0s/200w.gif" },
+        { "id": "lv-wave", "title": "Wave", "url": "https://media.giphy.com/media/3ohjVqxG0lV7zQtm08/giphy.gif", "previewUrl": "https://media.giphy.com/media/3ohjVqxG0lV7zQtm08/200w.gif" },
+        { "id": "lv-hug", "title": "Hug vibe", "url": "https://media.giphy.com/media/3o7abKhOpu0NwenH3O/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7abKhOpu0NwenH3O/200w.gif" },
+        { "id": "lv-kiss", "title": "Blow kiss", "url": "https://media.giphy.com/media/l0MYC0LajbaPoEADu/giphy.gif", "previewUrl": "https://media.giphy.com/media/l0MYC0LajbaPoEADu/200w.gif" },
+        { "id": "lv-sparkle", "title": "Sparkle", "url": "https://media.giphy.com/media/3o7abldb94Ek8cFudW/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7abldb94Ek8cFudW/200w.gif" },
+        { "id": "lv-yes", "title": "Yes!", "url": "https://media.giphy.com/media/3o7abKhOpu0NwenH3O/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7abKhOpu0NwenH3O/200w.gif" }
+      ]
+    },
+    {
+      "id": "cat-fox",
+      "name": "Cat & Fox",
+      "icon": "🦊",
+      "stickers": [
+        { "id": "cf-cat", "title": "Cat nod", "url": "https://media.giphy.com/media/13CoXDiaIcGvry/giphy.gif", "previewUrl": "https://media.giphy.com/media/13CoXDiaIcGvry/200w.gif" },
+        { "id": "cf-fox", "title": "Fox", "url": "https://media.giphy.com/media/3o7btT1T6qp43eRve8/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7btT1T6qp43eRve8/200w.gif" },
+        { "id": "cf-sleepy", "title": "Sleepy", "url": "https://media.giphy.com/media/3o6Zo4CdfpYUHbyX3i/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o6Zo4CdfpYUHbyX3i/200w.gif" },
+        { "id": "cf-cool", "title": "Cool cat", "url": "https://media.giphy.com/media/3o7abldb94Ek8cFudW/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7abldb94Ek8cFudW/200w.gif" },
+        { "id": "cf-hi", "title": "Hello", "url": "https://media.giphy.com/media/3ohjVqxG0lV7zQtm08/giphy.gif", "previewUrl": "https://media.giphy.com/media/3ohjVqxG0lV7zQtm08/200w.gif" },
+        { "id": "cf-bye", "title": "Bye", "url": "https://media.giphy.com/media/3o6Zt6ML6B3daE0sSc/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o6Zt6ML6B3daE0sSc/200w.gif" }
+      ]
+    },
+    {
+      "id": "party",
+      "name": "Party",
+      "icon": "🎉",
+      "stickers": [
+        { "id": "py-party", "title": "Party", "url": "https://media.giphy.com/media/11sBL6BHsVP0JO/giphy.gif", "previewUrl": "https://media.giphy.com/media/11sBL6BHsVP0JO/200w.gif" },
+        { "id": "py-dance", "title": "Dance", "url": "https://media.giphy.com/media/3o7abKhOpu0NwenH3O/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7abKhOpu0NwenH3O/200w.gif" },
+        { "id": "py-yay", "title": "Yay", "url": "https://media.giphy.com/media/7rj2ZgTqochmK/giphy.gif", "previewUrl": "https://media.giphy.com/media/7rj2ZgTqochmK/200w.gif" },
+        { "id": "py-lit", "title": "Lit", "url": "https://media.giphy.com/media/3o7TKMeCOVdkzgPqGY/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7TKMeCOVdkzgPqGY/200w.gif" },
+        { "id": "py-cool", "title": "Cool", "url": "https://media.giphy.com/media/3o7abldb94Ek8cFudW/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o7abldb94Ek8cFudW/200w.gif" }
+      ]
+    },
+    {
+      "id": "mood",
+      "name": "Mood",
+      "icon": "😴",
+      "stickers": [
+        { "id": "md-angry", "title": "Angry", "url": "https://media.giphy.com/media/l0HlHFRbwmZCgtW/giphy.gif", "previewUrl": "https://media.giphy.com/media/l0HlHFRbwmZCgtW/200w.gif" },
+        { "id": "md-cry", "title": "Crying", "url": "https://media.giphy.com/media/3o6Zt4HU9rq26nfn3i/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o6Zt4HU9rq26nfn3i/200w.gif" },
+        { "id": "md-tired", "title": "Tired", "url": "https://media.giphy.com/media/3o6Zo4CdfpYUHbyX3i/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o6Zo4CdfpYUHbyX3i/200w.gif" },
+        { "id": "md-sad", "title": "Sad", "url": "https://media.giphy.com/media/3o6Zt4HU9rq26nfn3i/giphy.gif", "previewUrl": "https://media.giphy.com/media/3o6Zt4HU9rq26nfn3i/200w.gif" },
+        { "id": "md-shrug", "title": "Shrug", "url": "https://media.giphy.com/media/l3q2K5jinAlChoCLS/giphy.gif", "previewUrl": "https://media.giphy.com/media/l3q2K5jinAlChoCLS/200w.gif" },
+        { "id": "md-nope", "title": "Nope", "url": "https://media.giphy.com/media/l3q2XhfQ8oCkm1dzre/giphy.gif", "previewUrl": "https://media.giphy.com/media/l3q2XhfQ8oCkm1dzre/200w.gif" }
+      ]
+    }
+  ]
+}

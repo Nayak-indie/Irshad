@@ -9,6 +9,7 @@ use tauri::{
   tray::TrayIconBuilder,
   AppHandle, Emitter, Manager, WindowEvent,
 };
+use tauri_plugin_window_state::{Builder as WindowStateBuilder, StateFlags};
 
 #[derive(Debug, Clone, Serialize)]
 struct DesktopPreferencesResponse {
@@ -47,7 +48,12 @@ fn main() {
       None,
     ))
     .plugin(tauri_plugin_notification::init())
-    .plugin(tauri_plugin_window_state::Builder::default().build())
+    .plugin(
+      WindowStateBuilder::default()
+        // Do not restore saved frameless/decorations — always use tauri.conf.json (native title bar).
+        .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::VISIBLE)
+        .build(),
+    )
     .invoke_handler(tauri::generate_handler![
       get_desktop_preferences,
       set_minimize_to_tray_on_close
@@ -116,6 +122,10 @@ fn main() {
         .build(app)?;
 
       if let Some(window) = app.get_webview_window("main") {
+        // Force native min / max / close (window-state may have cached decorations: false).
+        let _ = window.set_decorations(true);
+        let _ = window.set_title("Irshad");
+
         let app_handle = app.handle().clone();
         window.on_window_event(move |event| {
           if let WindowEvent::CloseRequested { api, .. } = event {

@@ -47,8 +47,12 @@ A dark-themed end-to-end encrypted messenger scaffold for a small trusted group.
 
 ## Desktop build
 
-- Run `npm run tauri:dev` for local desktop development.
+- **Dev:** `npm run tauri:dev` — builds a static copy into `out/`, serves it locally, and opens the Tauri window (dark UI + working Unlock). First run takes ~30s to compile.
+- **Rebuild UI after changes:** `npm run desktop:frontend` then restart `tauri:dev`, or just run `tauri:dev` again (rebuilds automatically).
+- **Passcode:** set `NEXT_PUBLIC_ENTRY_PASSWORD` in `.env` **before** building the desktop app (value is baked into `out/`).
 - Run `npm run tauri:build` to generate the Windows installer (`setup.exe`) via NSIS.
+- Composer supports **markdown**, **file attach**, **WhatsApp-style sticker packs** (tap to send, recent tab, offline), and **GIF search** with **no API keys** (built-in catalog + Reddit on web; optional `python scripts/gif_bridge.py` on desktop).
+- **5-checkbox EULA:** `src-tauri/nsis/includes/eula-five-checkbox.nsh` — included from `installer.nsi` for Nayak-indie installers.
 - Run `npm run icons` before the desktop build to regenerate Windows icon assets.
 - The desktop client keeps the same web UI but can also show native notifications and tray behavior.
 - For quick reply, use the compact reply drawer that opens from the notification/tray flow.

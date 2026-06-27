@@ -1,0 +1,35 @@
+---
+description: Tauri desktop app + NSIS installer conventions for Irshad and future Nayak-indie apps
+globs: src-tauri/**/*,scripts/generate-desktop-shell.js,desktop-dist/**/*
+alwaysApply: false
+---
+
+# Tauri desktop + NSIS installer
+
+## Desktop frontend (bundled static — not live Next dev)
+
+- Tauri loads **`out/`** (static export), built by `node scripts/build-tauri-frontend.js` with `TAURI_BUILD=1`.
+- Build temporarily stashes `src/app/api` and `src/middleware.ts` (not compatible with `output: "export"`).
+- `npm run tauri:dev` → builds `out/`, serves it on `http://127.0.0.1:3000`, opens `/entry.html`.
+- Desktop passcode uses `NEXT_PUBLIC_ENTRY_PASSWORD` baked in at build time (set in `.env` before `tauri:dev` / `tauri:build`).
+- Web/Vercel still uses normal `npm run dev` / `npm run build` with API routes.
+
+## Production build
+
+1. Set `.env` (`NEXT_PUBLIC_ENTRY_PASSWORD`, etc.)
+2. `npm run tauri:build` (runs `build-tauri-frontend.js` via `beforeBuildCommand`)
+3. Installer: `src-tauri/target/release/bundle/nsis/`
+
+## Nayak-indie 5-checkbox EULA
+
+- Reusable include: `src-tauri/nsis/includes/eula-five-checkbox.nsh`
+- In `installer.nsi` after welcome page:
+  - `!include "nsis\includes\eula-five-checkbox.nsh"`
+  - `Page custom PageEula PageLeaveEula`
+- All 5 checkboxes must be checked or install aborts with custom MessageBox.
+- Customize header/labels in the `.nsh` file per product; keep the include pattern for new apps.
+
+## Custom NSIS template
+
+- `src-tauri/installer.nsi` is the Tauri NSIS template (`bundle.windows.nsis.template`).
+- Tauri rewrites defines like `MAINBINARYSRCPATH` at build time — do not commit machine-specific paths as the only source of truth; rebuild via `tauri build`.

@@ -12,6 +12,19 @@ export type ConversationSummary = {
 
 export type MessageState = "SENT" | "DELIVERED" | "READ";
 
+export type MessageMediaKind = "gif" | "sticker" | "file" | "image";
+
+export type MessageMedia = {
+  kind: MessageMediaKind;
+  url?: string;
+  previewUrl?: string;
+  title?: string;
+  name?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  attachmentId?: string;
+};
+
 export type ChatMessage = {
   id: string;
   conversationId: string;
@@ -24,6 +37,7 @@ export type ChatMessage = {
   draftId?: string;
   pinned?: boolean;
   starred?: boolean;
+  media?: MessageMedia[];
   ciphertext: string;
   nonce: string;
   plaintextPreview?: string;

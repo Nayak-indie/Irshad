@@ -1,10 +1,15 @@
 "use client";
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { sendNotification } from "@tauri-apps/plugin-notification";
 
 export function isDesktop() {
-  return typeof window !== "undefined" && Boolean((window as typeof window & { __TAURI__?: unknown }).__TAURI__);
+  if (typeof window === "undefined") return false;
+  try {
+    return isTauri();
+  } catch {
+    return Boolean((window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__);
+  }
 }
 
 export type DesktopPreferences = {
